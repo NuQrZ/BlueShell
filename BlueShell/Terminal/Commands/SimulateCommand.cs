@@ -8,11 +8,18 @@ namespace BlueShell.Terminal.Commands
     {
         public string CommandName => "Simulate";
 
-        public bool NoArguments => true;
+        public int MinArguments => 0;
+        public int MaxArguments => 1;
 
-        public async Task ExecuteAsync(TerminalCommandContext context, string? commandArguments = null)
+        public async Task ExecuteAsync(TerminalCommandContext context, List<string> arguments)
         {
-            const int totalLines = 10_000;
+            string totalLinesArgument = arguments[0];
+
+            if (!int.TryParse(totalLinesArgument, out int totalLines))
+            {
+                totalLines = 10000;
+            }
+
             const int linesPerFrame = 777;
 
             List<string> batch = [with(linesPerFrame)];

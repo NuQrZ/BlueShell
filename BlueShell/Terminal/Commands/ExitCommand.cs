@@ -1,5 +1,6 @@
 ﻿using BlueShell.Terminal.Abstractions;
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace BlueShell.Terminal.Commands
@@ -7,9 +8,10 @@ namespace BlueShell.Terminal.Commands
     public sealed class ExitCommand : ITerminalCommand
     {
         public string CommandName => "Exit";
-        public bool NoArguments => true;
+        public int MinArguments => 0;
+        public int MaxArguments => 0;
 
-        public async Task ExecuteAsync(TerminalCommandContext context, string? commandArguments = null)
+        public async Task ExecuteAsync(TerminalCommandContext context, List<string> arguments)
         {
             context.TerminalOutput.WriteLine();
             context.TerminalOutput.WriteLine("Exiting BlueShell...", TerminalMessageKind.Error);

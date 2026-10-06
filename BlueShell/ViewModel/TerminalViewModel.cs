@@ -695,6 +695,7 @@ namespace BlueShell.ViewModel
                 await commandDispatcher.ExecuteAsync(
                     new TerminalCommandContext(
                         commandContext.TerminalOutput,
+                        commandContext.TerminalDisplay,
                         commandContext.TabModel,
                         _cancellationTokenSource.Token),
                     commandLine);

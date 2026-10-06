@@ -17,13 +17,13 @@ namespace BlueShell.ViewModel
         public IReadOnlyList<GradientDirection> GradientDirections { get; } = Enum.GetValues<GradientDirection>();
 
         [ObservableProperty]
-        public partial AppBackdrop SelectedBackdrop { get; set; } = AppBackdrop.MicaAlt;
+        public partial AppBackdrop SelectedBackdrop { get; private set; } = AppBackdrop.MicaAlt;
 
         [ObservableProperty]
-        public partial AppTheme SelectedTheme { get; set; } = AppTheme.Default;
+        public partial AppTheme SelectedTheme { get; private set; } = AppTheme.Default;
 
         [ObservableProperty]
-        public partial AppBackgroundType SelectedBackgroundType { get; set; } = AppBackgroundType.Backdrop;
+        public partial AppBackgroundType SelectedBackgroundType { get; private set; } = AppBackgroundType.Backdrop;
 
         [ObservableProperty]
         public partial string Color1 { get; set; } = "";

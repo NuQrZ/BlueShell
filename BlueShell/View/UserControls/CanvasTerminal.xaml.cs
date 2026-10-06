@@ -42,6 +42,7 @@ namespace BlueShell.View.UserControls
         };
 
         private TabModel? _tabModel;
+        private ITerminalDisplay? _terminalDisplay;
 
         private readonly TerminalViewModel _terminalViewModel;
         private readonly TerminalRenderer _terminalRenderer;
@@ -54,11 +55,11 @@ namespace BlueShell.View.UserControls
             _terminalBuffer = new TerminalBuffer(() => ActualTheme);
             ITerminalOutput terminalOutput = new TerminalOutput(_terminalBuffer, () => ActualTheme);
 
-            TerminalCommandDispatcher dispatcher = new(TerminalCommandRegistry.Commands);
+            TerminalCommandDispatcher dispatcher = new(TerminalCommandRegistry.Commands, new PrintService());
 
             _terminalViewModel = new TerminalViewModel(
                 dispatcher,
-                () => new TerminalCommandContext(terminalOutput, _tabModel, CancellationToken.None),
+                () => new TerminalCommandContext(terminalOutput, _terminalDisplay!, _tabModel, CancellationToken.None),
                 new ClipboardService());
 
             _terminalRenderer = new TerminalRenderer(_terminalBuffer, _terminalViewModel, () => ActualTheme);
@@ -72,6 +73,11 @@ namespace BlueShell.View.UserControls
         public void SetTabModel(TabModel? tabModel)
         {
             _tabModel = tabModel;
+        }
+
+        public void SetTerminalDisplay(ITerminalDisplay terminalDisplay)
+        {
+            _terminalDisplay = terminalDisplay;
         }
 
         private void UpdateScrollView(bool isCommandRunning)

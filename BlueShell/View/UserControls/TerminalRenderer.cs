@@ -26,12 +26,14 @@ namespace BlueShell.View.UserControls
             FontSize = 18,
             WordWrapping = CanvasWordWrapping.NoWrap,
         };
-        public const float PaddingLeft = 8;
+
+        private const float PaddingLeft = 8;
         public const float PaddingTop = 8;
         public const string Prompt = "Shell > ";
 
         public bool CaretVisible { get; set; } = true;
-        public float FontSize
+
+        private float FontSize
         {
             get => _textFormat.FontSize;
             set => _textFormat.FontSize = value;

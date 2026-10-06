@@ -8,7 +8,7 @@ namespace BlueShell.ViewModel
         public TabModel Tab { get; } = tab;
 
         [ObservableProperty]
-        public partial string SelectedNavItemTag { get; set; } = navTag;
+        public partial string SelectedNavItemTag { get; private set; } = navTag;
 
         public int TabIndex
         {

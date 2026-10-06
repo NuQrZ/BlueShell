@@ -1,0 +1,92 @@
+﻿using BlueShell.Services.Wrappers;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Windows.Storage;
+
+namespace BlueShell.Services.System
+{
+    public sealed class DriveService : IDriveService
+    {
+        private static async Task<string> GetVolumeLabel(string rootFilePath)
+        {
+            StorageFolder drive = await StorageFolder.GetFolderFromPathAsync(rootFilePath);
+
+            return drive.DisplayName;
+        }
+
+        public int GetDriveCount()
+        {
+            return DriveInfo.GetDrives().Length;
+        }
+
+        public async Task<int> GetDriveIndex(string filePath)
+        {
+            DriveItem? driveItem = await GetDrive(filePath);
+
+            List<DriveItem> drives = await GetDrives();
+            return drives.IndexOf(driveItem!);
+        }
+
+        public async Task<List<DriveItem>> GetDrives()
+        {
+            DriveInfo[] drives = DriveInfo.GetDrives();
+            List<DriveItem> driveItems = [];
+
+            foreach (DriveInfo driveInfo in drives)
+            {
+                long totalBytes = driveInfo.TotalSize;
+                long freeBytes = driveInfo.TotalFreeSpace;
+                long usedBytes = totalBytes - freeBytes;
+
+                double usedPercent = totalBytes > 0
+                    ? ((double)usedBytes / totalBytes) * 100
+                    : 0;
+
+                bool isSystemDrive = string.Equals(
+                        driveInfo.Name,
+                        Environment.GetFolderPath(Environment.SpecialFolder.Windows)[..3],
+                        StringComparison.OrdinalIgnoreCase);
+
+                DriveItem driveItem = new()
+                {
+                    RootPath = driveInfo.RootDirectory.FullName,
+                    VolumeLabel = await GetVolumeLabel(driveInfo.RootDirectory.FullName),
+                    DriveType = driveInfo.DriveType.ToString(),
+                    DriveFormat = driveInfo.DriveFormat,
+                    TotalBytes = totalBytes,
+                    FreeBytes = freeBytes,
+                    UsedBytes = usedBytes,
+                    UsedPrecent = usedPercent,
+                    IsReady = driveInfo.IsReady,
+                    IsSystemDrive = isSystemDrive
+                };
+
+                driveItems.Add(driveItem);
+            }
+
+            return driveItems;
+        }
+
+        public async Task<List<DriveItem>> GetDrives(int firstIndex, int lastIndex)
+        {
+            List<DriveItem> driveItems = await GetDrives();
+            return [.. driveItems.GetRange(firstIndex, lastIndex - firstIndex + 1)];
+        }
+
+        public async Task<DriveItem?> GetDrive(string filePath)
+        {
+            List<DriveItem> driveItems = await GetDrives();
+            return driveItems.FirstOrDefault(driveInfo => driveInfo.RootPath == filePath);
+        }
+
+        public async Task<DriveItem?> GetDrive(int index)
+        {
+            List<DriveItem> driveItems = await GetDrives();
+
+            return driveItems.Where((_, i) => i == index).FirstOrDefault();
+        }
+    }
+}

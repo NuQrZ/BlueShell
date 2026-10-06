@@ -1,4 +1,5 @@
-﻿using BlueShell.Terminal.Abstractions;
+﻿using BlueShell.Services;
+using BlueShell.Terminal.Abstractions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -6,94 +7,91 @@ using System.Threading.Tasks;
 
 namespace BlueShell.Terminal.Infrastructure
 {
-    public sealed class TerminalCommandDispatcher(IEnumerable<ITerminalCommand> allCommands)
+    public sealed class TerminalCommandDispatcher(IEnumerable<ITerminalCommand> allCommands, IPrintService printService)
     {
-        private const string NoArgumentsRegex = @"\A(?<command>(?:--)?[a-zA-Z]+)(?<remainder>.*)\z";
-        private readonly Dictionary<string, ITerminalCommand> _allCommands =
-            allCommands.ToDictionary(command => command.CommandName, command => command);
+        private static readonly Regex CommandRegex = new(@"\A(?<command>(?:--)?[a-zA-Z]+)(?<arguments>.*)\z");
 
-        private (ITerminalCommand?, int) ResolveCommand(string commandLine)
+        private static readonly Regex ArgumentRegex = new("""\[[^\]]*\]|"[^"]*"|\S+""");
+
+        private readonly Dictionary<string, ITerminalCommand> _allCommands = allCommands.ToDictionary(command => command.CommandName, command => command);
+
+        private static (string, List<string>) ParseCommand(string commandLine)
         {
-            commandLine = commandLine.Trim();
+            Match match = CommandRegex.Match(commandLine);
 
-            if (string.IsNullOrEmpty(commandLine))
-            {
-                return (null, -1);
-            }
-
-            Match match = Regex.Match(commandLine, @"^(\S+)");
             if (!match.Success)
             {
-                return (null, -2);
+                return ("", []);
             }
 
-            string commandName = match.Groups[1].Value;
+            string commandName = match.Groups["command"].Value;
+            string argumentsText = match.Groups["arguments"].Value;
 
-            ITerminalCommand? terminalCommand = _allCommands.GetValueOrDefault(commandName);
+            List<string> arguments =
+            [
+                .. ArgumentRegex
+                    .Matches(argumentsText)
+                    .Select(argument =>
+                    {
+                        string value = argument.Value;
 
-            if (terminalCommand == null)
-            {
-                return (null, -3);
-            }
+                        return value.StartsWith('-')
+                            ? value[1..]
+                            : value;
+                    })
+            ];
 
-            match = Regex.Match(commandLine, NoArgumentsRegex);
-            string remainder = match.Groups[2].Value;
-
-            if (terminalCommand.NoArguments && remainder != "")
-            {
-                return (terminalCommand, -4);
-            }
-
-            return (_allCommands.GetValueOrDefault(commandName), 0);
+            return (commandName, arguments);
         }
 
         public bool IsExitCommand(string commandLine)
         {
-            (ITerminalCommand?, int) result = ResolveCommand(commandLine);
+            (string, List<string>) result = ParseCommand(commandLine);
 
-            ITerminalCommand? terminalCommand = result.Item1;
-            int returnValue = result.Item2;
+            string commandName = result.Item1;
+            ITerminalCommand? terminalCommand = _allCommands.GetValueOrDefault(commandName);
+            int argumentCount = result.Item2.Count;
 
-            if (terminalCommand is null)
+            if (terminalCommand == null)
             {
                 return false;
             }
 
-            bool isExitCommand = terminalCommand.CommandName == "Exit";
-
-            if (isExitCommand && returnValue == -4)
+            if (terminalCommand.CommandName != "Exit")
             {
                 return false;
             }
 
-            return isExitCommand;
+            return argumentCount <= terminalCommand.MaxArguments;
         }
 
         public async Task ExecuteAsync(TerminalCommandContext context, string commandLine)
         {
-            (ITerminalCommand?, int) result = ResolveCommand(commandLine);
+            (string, List<string>) result = ParseCommand(commandLine);
 
-            ITerminalCommand? terminalCommand = result.Item1;
-            int returnValue = result.Item2;
+            string commandName = result.Item1;
+            ITerminalCommand? terminalCommand = _allCommands.GetValueOrDefault(commandName);
+            List<string> arguments = result.Item2;
 
             if (terminalCommand == null)
             {
-                context.TerminalOutput.WriteLine();
-                context.TerminalOutput.WriteLine($">> Unknown command: {commandLine}!",
-                    TerminalMessageKind.Error);
-                context.TerminalOutput.WriteLine();
-                return;
-            }
-            if (returnValue == -4)
-            {
-                context.TerminalOutput.WriteLine();
-                context.TerminalOutput.WriteLine($">> Command does not take arguments, but argument: \"{commandLine.Replace(terminalCommand.CommandName, "").Trim()}\" was passed!",
-                    TerminalMessageKind.Error);
-                context.TerminalOutput.WriteLine();
+                printService.PrintMessage(context, $">> Unknown command: {commandName}", TerminalMessageKind.Error);
                 return;
             }
 
-            await terminalCommand.ExecuteAsync(context, commandLine);
+            if (arguments.Count < terminalCommand.MinArguments)
+            {
+                printService.PrintMessage(context, $">> Expected at least one argument but {arguments.Count} was given!", TerminalMessageKind.Error);
+                return;
+            }
+
+            if (arguments.Count > terminalCommand.MaxArguments)
+            {
+                printService.PrintMessage(context, $">> Command: {terminalCommand.CommandName} takes {terminalCommand.MaxArguments}, but {arguments.Count} was given!", TerminalMessageKind.Error);
+                return;
+            }
+
+            await terminalCommand.ExecuteAsync(context, arguments);
         }
     }
 }

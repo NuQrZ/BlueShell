@@ -1,4 +1,5 @@
 ﻿using BlueShell.Terminal.Abstractions;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace BlueShell.Terminal.Commands
@@ -6,9 +7,10 @@ namespace BlueShell.Terminal.Commands
     public sealed class ClearCommand : ITerminalCommand
     {
         public string CommandName => "Clear";
-        public bool NoArguments => true;
+        public int MinArguments => 0;
+        public int MaxArguments => 0;
 
-        public Task ExecuteAsync(TerminalCommandContext context, string? commandArguments = null)
+        public Task ExecuteAsync(TerminalCommandContext context, List<string> arguments)
         {
             context.TerminalOutput.Clear();
             return Task.FromResult(0);
