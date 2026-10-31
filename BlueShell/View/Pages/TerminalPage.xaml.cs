@@ -1,7 +1,7 @@
-using BlueShell.Terminal.Abstractions;
 using BlueShell.Terminal.Implementations;
 using BlueShell.ViewModel;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace BlueShell.View.Pages
@@ -9,7 +9,7 @@ namespace BlueShell.View.Pages
     public sealed partial class TerminalPage : Page
     {
         private TabViewModel? _tabViewModel;
-        private readonly ITerminalDisplay _terminalDisplay;
+        private readonly TerminalDisplay _terminalDisplay;
 
         public TerminalPage()
         {
@@ -29,6 +29,30 @@ namespace BlueShell.View.Pages
 
             TerminalControl.SetTabModel(_tabViewModel?.Tab);
             TerminalControl.SetTerminalDisplay(_terminalDisplay);
+        }
+
+        private void DataScrollViewer_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+        {
+            if (sender is not ScrollViewer contentScroller)
+            {
+                return;
+            }
+
+            if (VisualTreeHelper.GetParent(contentScroller) is not Grid grid)
+            {
+                return;
+            }
+
+            if (grid.FindName("HeaderScrollViewer") is not ScrollViewer headerScroller)
+            {
+                return;
+            }
+
+            headerScroller.ChangeView(
+                horizontalOffset: contentScroller.HorizontalOffset,
+                verticalOffset: null,
+                zoomFactor: null,
+                disableAnimation: true);
         }
     }
 }

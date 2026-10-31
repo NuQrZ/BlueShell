@@ -8,6 +8,7 @@ using BlueShell.Terminal.Commands.Validators;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace BlueShell.Terminal.Commands
@@ -43,24 +44,27 @@ namespace BlueShell.Terminal.Commands
 
         private async Task HandleOperation(TerminalCommandContext context, List<string> arguments)
         {
-            if (arguments.Count == 1)
+            switch (arguments.Count)
             {
-                await HandleGetDriveOperation(context, "");
-            }
+                case 1:
+                    await HandleGetDriveOperation(context, "");
+                    break;
+                case 2:
+                    {
+                        string filePath = arguments[0];
+                        string operation = arguments[1];
 
-            if (arguments.Count == 2)
-            {
-                string filePath = arguments[0];
-                string operation = arguments[1];
+                        if (filePath == "GetDrives")
+                        {
+                            await HandleGetDriveOperation(context, operation);
+                        }
+                        else
+                        {
+                            await HandleOpenDriveOperation(context, filePath);
+                        }
 
-                if (filePath == "GetDrives")
-                {
-                    await HandleGetDriveOperation(context, operation);
-                }
-                else
-                {
-                    await HandleOpenDriveOperation(context, filePath);
-                }
+                        break;
+                    }
             }
         }
 
@@ -75,9 +79,15 @@ namespace BlueShell.Terminal.Commands
 
             if (option == "")
             {
-                foreach (DataDisplayItem dataDisplayItem in drives.Select(DisplayUtilities.CreateDriveDisplayItem))
+                foreach (DriveItem driveItem in drives)
                 {
+                    context.CancellationToken.ThrowIfCancellationRequested();
+
+                    DataDisplayItem dataDisplayItem = DisplayUtilities.CreateDriveDisplayItem(driveItem);
                     await DisplayUtilities.ConfigureDriveDisplayItem(dataDisplayItem);
+
+                    context.CancellationToken.ThrowIfCancellationRequested();
+
                     context.TerminalDisplay.AddItem(dataDisplayItem);
                 }
             }
@@ -85,40 +95,116 @@ namespace BlueShell.Terminal.Commands
 
         private async Task HandleOpenDriveOperation(TerminalCommandContext context, string filePath)
         {
-            if (!filePath.Contains('['))
-            {
-                context.TerminalDisplay.Clear();
+            Regex collectionRegex = new(@"\[(?<first>\d)\.\.(?<last>\d)\]");
+            Regex listRegex = new(@"\[(\d+(?:\s*,\s*\d+)*)\]");
 
+            context.TerminalDisplay.Clear();
+
+            if (collectionRegex.IsMatch(filePath))
+            {
+                Match match = collectionRegex.Match(filePath);
+                _ = int.TryParse(match.Groups["first"].Value, out int firstIndex);
+                _ = int.TryParse(match.Groups["last"].Value, out int lastIndex);
+
+                List<DriveItem> drives = await driveService.GetDrives(firstIndex, lastIndex);
+
+                context.TerminalDisplay.BeginGroup();
                 context.TerminalDisplay.SetHeader(DisplayUtilities.CreateFileSystemHeader());
 
-                await OpenFolder(context, filePath);
-            }
-            else if (filePath.Contains('['))
-            {
-                string[] driveIndexes = filePath.Split(',', StringSplitOptions.RemoveEmptyEntries);
-
-                if (driveIndexes.Length == 1)
+                foreach (DriveItem driveItem in drives)
                 {
-                    int index = Convert.ToInt32(driveIndexes[0]);
+                    await DisplayGroup(context, driveItem.RootPath);
+                }
+            }
+            else if (listRegex.IsMatch(filePath))
+            {
+                Match match = listRegex.Match(filePath);
+
+                string value = match.Value;
+                List<int> indexes =
+                [
+                    .. value
+                        .Replace("[", "").Replace("]", "")
+                        .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(stringIndex => int.TryParse(stringIndex, out int index) ? index : (int?)null)
+                        .OfType<int>()
+                ];
+
+                List<DriveItem> driveItems = [];
+                foreach (int index in indexes)
+                {
                     DriveItem? driveItem = await driveService.GetDrive(index);
 
-                    await OpenFolder(context, driveItem!.RootPath);
+                    if (driveItem != null)
+                    {
+                        driveItems.Add(driveItem);
+                    }
                 }
+
+                context.TerminalDisplay.BeginGroup();
+                context.TerminalDisplay.SetHeader(DisplayUtilities.CreateFileSystemHeader());
+
+                foreach (DriveItem driveItem in driveItems)
+                {
+                    await DisplayGroup(context, driveItem.RootPath);
+                }
+            }
+            else
+            {
+                context.TerminalDisplay.SetHeader(DisplayUtilities.CreateFileSystemHeader());
+                await DisplayFolder(context, filePath);
             }
         }
 
-        private async Task OpenFolder(TerminalCommandContext context, string filePath)
+        private async Task<List<FileSystemItem>> OpenFolder(TerminalCommandContext context, string filePath)
         {
-            string clearedFilePath = systemManagementService.ClearFilePath(filePath);
-
-            List<FileSystemItem> folders = systemManagementService.LoadFolders(clearedFilePath);
-            List<FileSystemItem> files = systemManagementService.LoadFiles(clearedFilePath);
+            List<FileSystemItem> folders = await systemManagementService.LoadFolders(filePath, context.CancellationToken);
+            List<FileSystemItem> files = await systemManagementService.LoadFiles(filePath, context.CancellationToken);
 
             List<FileSystemItem> items = [.. folders, .. files];
 
-            foreach (DataDisplayItem dataDisplayItem in items.Select(DisplayUtilities.CreateFileSystemItem))
+            return items;
+        }
+
+        private async Task DisplayGroup(TerminalCommandContext context, string filePath)
+        {
+            List<FileSystemItem> items = await OpenFolder(context, filePath);
+
+            DataDisplayGroup dataDisplayGroup = new()
             {
+                Header = filePath
+            };
+
+            foreach (FileSystemItem item in items)
+            {
+                context.CancellationToken.ThrowIfCancellationRequested();
+
+                DataDisplayItem dataDisplayItem = DisplayUtilities.CreateFileSystemItem(item);
+
                 await DisplayUtilities.ConfigureFileSystemDataItem(dataDisplayItem);
+
+                context.CancellationToken.ThrowIfCancellationRequested();
+
+                dataDisplayGroup.Items.Add(dataDisplayItem);
+            }
+
+            context.TerminalDisplay.AddGroup(dataDisplayGroup);
+        }
+
+        private async Task DisplayFolder(TerminalCommandContext context, string filePath)
+        {
+            List<FileSystemItem> items = await OpenFolder(context, filePath);
+
+            foreach (FileSystemItem item in items)
+            {
+                context.CancellationToken.ThrowIfCancellationRequested();
+
+                DataDisplayItem dataDisplayItem = DisplayUtilities.CreateFileSystemItem(item);
+
+                await DisplayUtilities.ConfigureFileSystemDataItem(dataDisplayItem);
+
+                context.CancellationToken.ThrowIfCancellationRequested();
+
                 context.TerminalDisplay.AddItem(dataDisplayItem);
             }
         }

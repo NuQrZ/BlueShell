@@ -12,6 +12,71 @@
 
     <Page.Resources>
         <converters:TextTrimmer x:Key="TextTrimmer"/>
+
+        <Style x:Key="FixedHeaderListViewStyle"
+               TargetType="ListView">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListView">
+                        <Border
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+
+                                <ScrollViewer
+                                    x:Name="HeaderScrollViewer"
+                                    Grid.Row="0"
+                                    HorizontalScrollMode="Enabled"
+                                    HorizontalScrollBarVisibility="Hidden"
+                                    VerticalScrollMode="Disabled"
+                                    VerticalScrollBarVisibility="Disabled"
+                                    ZoomMode="Disabled"
+                                    IsTabStop="False">
+
+                                    <ContentControl
+                                        Width="{Binding ExtentWidth, ElementName=ScrollViewer}"
+                                        HorizontalContentAlignment="Stretch"
+                                        Content="{TemplateBinding Header}"
+                                        ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                        ContentTransitions="{TemplateBinding HeaderTransitions}"/>
+                                </ScrollViewer>
+
+                                <ScrollViewer
+                                    x:Name="ScrollViewer"
+                                    Grid.Row="1"
+                                    ViewChanged="DataScrollViewer_ViewChanged"
+                                    AutomationProperties.AccessibilityView="Raw"
+                                    BringIntoViewOnFocusChange="{TemplateBinding ScrollViewer.BringIntoViewOnFocusChange}"
+                                    HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                    HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}"
+                                    IsDeferredScrollingEnabled="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
+                                    IsHorizontalRailEnabled="{TemplateBinding ScrollViewer.IsHorizontalRailEnabled}"
+                                    IsHorizontalScrollChainingEnabled="{TemplateBinding ScrollViewer.IsHorizontalScrollChainingEnabled}"
+                                    IsVerticalRailEnabled="{TemplateBinding ScrollViewer.IsVerticalRailEnabled}"
+                                    IsVerticalScrollChainingEnabled="{TemplateBinding ScrollViewer.IsVerticalScrollChainingEnabled}"
+                                    TabNavigation="{TemplateBinding TabNavigation}"
+                                    VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                                    VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
+                                    ZoomMode="{TemplateBinding ScrollViewer.ZoomMode}">
+
+                                    <ItemsPresenter
+                                        Footer="{TemplateBinding Footer}"
+                                        FooterTemplate="{TemplateBinding FooterTemplate}"
+                                        FooterTransitions="{TemplateBinding FooterTransitions}"
+                                        Padding="{TemplateBinding Padding}"/>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Page.Resources>
 
     <Grid>
@@ -19,83 +84,153 @@
             <ColumnDefinition Width="2*"/>
             <ColumnDefinition Width="3*"/>
         </Grid.ColumnDefinitions>
-        <userControls:CanvasTerminal x:Name="TerminalControl"
-                                     Grid.Column="0"
-                                     IsTabStop="True"/>
-        <ListView x:Name="DataDisplay"
-                  Grid.Column="1"
-                  Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                  SelectionMode="Multiple">
-            <ListView.HeaderTemplate>
-                <DataTemplate x:DataType="model:DataDisplayHeader">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" 
-                                   Text="{x:Bind NameHeader}"
-                                   FontFamily="Cascadia Mono"
-                                   FontSize="14"                                      
-                                   Margin="{x:Bind NameMargin}"/>
-                        <TextBlock Grid.Column="1" 
-                                   Text="{x:Bind SizeHeader}"
-                                   FontFamily="Cascadia Mono"
-                                   FontSize="14"
-                                   Margin="{x:Bind SizeMargin}"/>
-                        <TextBlock Grid.Column="2" 
-                                   Text="{x:Bind TypeHeader}"
-                                   FontFamily="Cascadia Mono"
-                                   FontSize="14"
-                                   Margin="{x:Bind TypeMargin}"/>
-                    </Grid>
-                </DataTemplate>
-            </ListView.HeaderTemplate>
-            <ListView.ItemTemplate>
-                <DataTemplate x:DataType="model:DataDisplayItem">
-                    <Grid>
-                        <Image Source="{x:Bind ItemIcon, Mode=OneWay}" 
-                               Width="{x:Bind ImageSize}"        
-                               Height="{x:Bind ImageSize}"
-                               HorizontalAlignment="Left"
-                               Margin="{x:Bind ImageMargin}"/>
-                        <TextBlock Text="{x:Bind ItemName, Converter={StaticResource TextTrimmer}, ConverterParameter = 60}"
-                                   FontFamily="Cascadia Mono"
-                                   FontSize="14"
-                                   Padding="{x:Bind TextPadding}"
-                                   VerticalAlignment="Center"
-                                   Margin="14, 0, 0, 0"/>
-                        <ProgressBar Value="{x:Bind UsedSpace}"
-                                     Width="260"
-                                     Minimum="0"
-                                     Maximum="{x:Bind TotalSize}"
-                                     Visibility="{x:Bind IsTakenSpaceVisible}"
-                                     Foreground="{x:Bind Color, Mode=OneWay}"
-                                     Margin="{x:Bind ProgressMargin}"
-                                     HorizontalAlignment="Left"/>
-                        <TextBlock Text="{x:Bind ItemType}"
-                                   FontFamily="Cascadia Mono"
-                                   FontSize="14"
-                                   VerticalAlignment="Center"
-                                   Padding="0, 0, 0, 0"
-                                   Margin="{x:Bind ItemTypeMargin}"/>
-                        <TextBlock Text="{x:Bind ItemSize}"
-                                   FontFamily="Cascadia Mono"
-                                   FontSize="14"
-                                   VerticalAlignment="Center"
-                                   Visibility="{x:Bind IsSizeVisible}"
-                                   Padding="0, 0, 0, 0"
-                                   Margin="542, 0, 0, 0"/>
-                        <TextBlock Text="{x:Bind ItemSizeType}"
-                                   FontFamily="Cascadia Mono"
-                                   FontSize="14"
-                                   VerticalAlignment="Center"
-                                   Padding="0, 0, 0, 0"
-                                   Margin="640, 0, 0, 0"/>
-                    </Grid>
-                </DataTemplate>
-            </ListView.ItemTemplate>
-        </ListView>
+
+        <userControls:CanvasTerminal
+            x:Name="TerminalControl"
+            Grid.Column="0"
+            IsTabStop="True"/>
+
+        <Grid
+            Grid.Column="1"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+
+            <ListView
+                x:Name="DataDisplay"
+                Style="{StaticResource FixedHeaderListViewStyle}"
+                SelectionMode="Multiple"
+                ScrollViewer.VerticalScrollMode="Enabled"
+                ScrollViewer.VerticalScrollBarVisibility="Visible"
+                ScrollViewer.HorizontalScrollMode="Enabled"
+                ScrollViewer.HorizontalScrollBarVisibility="Visible"
+                ScrollViewer.ZoomMode="Disabled">
+                <ListView.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.HeaderTemplate>
+                            <DataTemplate x:DataType="model:DataDisplayGroup">
+                                <TextBlock
+                                    Text="{x:Bind Header}"
+                                    FontFamily="Cascadia Mono"
+                                    FontSize="14"
+                                    FontWeight="SemiBold"
+                                    Margin="0,12,0,6"
+                                    Opacity="0.85"/>
+                            </DataTemplate>
+                        </GroupStyle.HeaderTemplate>
+                    </GroupStyle>
+                </ListView.GroupStyle>
+                <ListView.HeaderTemplate>
+                    <DataTemplate x:DataType="model:DataDisplayHeader">
+                        <Grid MinWidth="900">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="380"/>
+                                <ColumnDefinition Width="300"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock
+                                Grid.Column="0"
+                                Text="{x:Bind FirstHeader}"
+                                FontFamily="Cascadia Mono"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Padding="110,10,12,10"/>
+
+                            <TextBlock
+                                Grid.Column="1"
+                                Text="{x:Bind SecondHeader}"
+                                FontFamily="Cascadia Mono"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Padding="55,10,12,10"/>
+
+                            <TextBlock
+                                Grid.Column="2"
+                                Text="{x:Bind ThirdHeader}"
+                                FontFamily="Cascadia Mono"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Padding="55,10,12,10"/>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.HeaderTemplate>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="model:DataDisplayItem">
+                        <Grid MinWidth="900"
+                              MinHeight="56">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="380"/>
+                                <ColumnDefinition Width="300"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0"
+                                    Padding="12,6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="40"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <Image Grid.Column="0"
+                                        Source="{x:Bind ItemIcon, Mode=OneWay}"
+                                        Width="40"
+                                        Height="40"
+                                        Stretch="Uniform"
+                                        VerticalAlignment="Center"/>
+
+                                    <TextBlock
+                                        Grid.Column="2"
+                                        Text="{x:Bind ItemName}"
+                                        FontFamily="Cascadia Mono"
+                                        FontSize="14"
+                                        VerticalAlignment="Center"
+                                        TextWrapping="NoWrap"
+                                        TextTrimming="CharacterEllipsis"/>
+                                </Grid>
+                            </Border>
+
+                            <Border Grid.Column="1"
+                                    Padding="12,0">
+                                <Grid>
+                                    <ProgressBar Value="{x:Bind UsedSpace}"
+                                                 Minimum="0"
+                                                 Maximum="{x:Bind TotalSize}"
+                                                 Visibility="{x:Bind IsTakenSpaceVisible}"
+                                                 Foreground="{x:Bind Color, Mode=OneWay}"
+                                                 VerticalAlignment="Center"
+                                                 HorizontalAlignment="Stretch"/>
+
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="6"
+                                                VerticalAlignment="Center"
+                                                Visibility="{x:Bind IsSizeVisible}">
+                                        <TextBlock Text="{x:Bind ItemSize}"
+                                                   FontFamily="Cascadia Mono"
+                                                   FontSize="14"/>
+
+                                        <TextBlock Text="{x:Bind ItemSizeType}"
+                                                   FontFamily="Cascadia Mono"
+                                                   FontSize="14"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <Border Grid.Column="2"
+                                    Padding="12,0">
+                                <TextBlock Text="{x:Bind ItemType}"
+                                           FontFamily="Cascadia Mono"
+                                           FontSize="14"
+                                           VerticalAlignment="Center"
+                                           TextWrapping="NoWrap"
+                                           TextTrimming="CharacterEllipsis
+                                           
+                                           "/>
+                            </Border>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </Grid>
     </Grid>
 </Page>

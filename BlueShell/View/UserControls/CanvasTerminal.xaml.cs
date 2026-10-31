@@ -68,6 +68,7 @@ namespace BlueShell.View.UserControls
             _terminalBuffer.Changed += TerminalBuffer_Changed;
             _terminalViewModel.CurrentLineChanged += TerminalViewModel_CurrentLineChanged;
             _terminalViewModel.CaretPositionChanged += TerminalViewModel_CaretPositionChanged;
+            CompletionList.ItemClick += CompletionList_ItemClick;
         }
 
         public void SetTabModel(TabModel? tabModel)
@@ -205,7 +206,7 @@ namespace BlueShell.View.UserControls
             }
         }
 
-        private IEnumerable<ITerminalCommand> GetCommandSuggestions()
+        private List<ITerminalCommand> GetCommandSuggestions()
         {
             string currentToken = _terminalViewModel.GetCurrentToken();
 
@@ -235,8 +236,6 @@ namespace BlueShell.View.UserControls
                 CompletionPopup.IsOpen = false;
                 return;
             }
-
-            CompletionList.ItemClick += CompletionList_ItemClick;
 
             CompletionList.SelectedIndex = 0;
 

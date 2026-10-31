@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 using Windows.Storage;
 
@@ -79,14 +78,43 @@ namespace BlueShell.Services.System
         public async Task<DriveItem?> GetDrive(string filePath)
         {
             List<DriveItem> driveItems = await GetDrives();
-            return driveItems.FirstOrDefault(driveInfo => driveInfo.RootPath == filePath);
+
+            foreach (DriveItem driveItem in driveItems)
+            {
+                if (!driveItem.IsReady)
+                {
+                    return null;
+                }
+
+                if (driveItem.RootPath == filePath)
+                {
+                    return driveItem;
+                }
+            }
+
+            return null;
         }
 
         public async Task<DriveItem?> GetDrive(int index)
         {
             List<DriveItem> driveItems = await GetDrives();
 
-            return driveItems.Where((_, i) => i == index).FirstOrDefault();
+            for (int i = 0; i < driveItems.Count; i++)
+            {
+                DriveItem driveItem = driveItems[i];
+
+                if (!driveItem.IsReady)
+                {
+                    return null;
+                }
+
+                if (i == index)
+                {
+                    return driveItem;
+                }
+            }
+
+            return null;
         }
     }
 }

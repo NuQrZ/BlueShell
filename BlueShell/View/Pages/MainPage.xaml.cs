@@ -74,6 +74,12 @@ public sealed partial class MainPage : Page
         }
 
         TabViewModel? currentTab = _mainWindowViewModel?.SelectedTab;
+
+        if (currentTab == null)
+        {
+            return;
+        }
+
         NavigationViewItem navigationViewItem = _navItemTagsNavViewItems[currentTab!.SelectedNavItemTag];
         NavigationViewControl.SelectedItem = navigationViewItem;
     }

@@ -1,6 +1,5 @@
 ﻿using BlueShell.Model.Terminal;
 using BlueShell.Services.Wrappers;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media.Imaging;
 using System.Threading.Tasks;
 
@@ -12,14 +11,10 @@ namespace BlueShell.Helpers
         {
             return new DataDisplayHeader
             {
-                NameHeader = "Drive Name",
-                SizeHeader = "Taken Space",
-                TypeHeader = "Type",
-                SubFoldersHeader = "",
-                NameMargin = new Thickness(110, 10, 0, 10),
-                SizeMargin = new Thickness(255, 10, 0, 10),
-                TypeMargin = new Thickness(200, 10, 0, 10),
-                SubFoldersMargin = new Thickness(0, 0, 0, 0)
+                FirstHeader = "Drive Name",
+                SecondHeader = "Taken Space",
+                ThirdHeader = "Type",
+                FourthHeader = "",
             };
         }
 
@@ -27,14 +22,10 @@ namespace BlueShell.Helpers
         {
             return new DataDisplayHeader()
             {
-                NameHeader = "Item Name",
-                TypeHeader = "Item type",
-                SizeHeader = "Item Size",
-                SubFoldersHeader = "Subfolders",
-                NameMargin = new Thickness(110, 10, 0, 10),
-                SizeMargin = new Thickness(355, 10, 0, 10),
-                TypeMargin = new Thickness(85, 10, 0, 10),
-                SubFoldersMargin = new Thickness(200, 10, 0, 10)
+                FirstHeader = "Item Name",
+                SecondHeader = "Item Size",
+                ThirdHeader = "Item Type",
+                FourthHeader = "",
             };
         }
 
@@ -66,11 +57,6 @@ namespace BlueShell.Helpers
 
         public static async Task ConfigureDriveDisplayItem(DataDisplayItem dataDisplayItem)
         {
-            dataDisplayItem.TextPadding = new Thickness(50, 0, 0, 0);
-            dataDisplayItem.ImageMargin = new Thickness(0, 10, 0, 5);
-            dataDisplayItem.ProgressMargin = new Thickness(400, 0, 0, 0);
-            dataDisplayItem.ItemTypeMargin = new Thickness(710, 0, 0, 0);
-
             string? filePath = dataDisplayItem.DriveFilePath;
             BitmapImage? itemIcon = await IconUtilities.GetItemIcon(filePath);
 
@@ -86,11 +72,6 @@ namespace BlueShell.Helpers
 
         public static async Task ConfigureFileSystemDataItem(DataDisplayItem dataDisplayItem)
         {
-            dataDisplayItem.TextPadding = new Thickness(50, 0, 0, 0);
-            dataDisplayItem.ImageMargin = new Thickness(0, 10, 0, 5);
-            dataDisplayItem.ProgressMargin = new Thickness(400, 0, 0, 0);
-            dataDisplayItem.ItemTypeMargin = new Thickness(680, 0, 0, 0);
-
             string? filePath = dataDisplayItem.DirectoryInfo != null
                 ? dataDisplayItem.DirectoryInfo?.FullName
                 : dataDisplayItem.FileInfo?.FullName;

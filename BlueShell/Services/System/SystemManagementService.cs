@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace BlueShell.Services.System
 {
@@ -30,47 +32,80 @@ namespace BlueShell.Services.System
             return "B";
         }
 
-        public string ClearFilePath(string filePath)
+
+        public string CleanFilePath(string filePath)
         {
             return filePath.Replace("\"", "");
         }
 
-        public List<FileSystemItem> LoadFiles(string filePath)
+        public Task<List<FileSystemItem>> LoadFolders(string filePath, CancellationToken cancellationToken)
         {
-            List<FileSystemItem> files = [];
-
-            DirectoryInfo directoryInfo = new(filePath);
-
-            files.AddRange(directoryInfo.EnumerateFiles("*", new EnumerationOptions { IgnoreInaccessible = false })
-            .Select(file => new FileSystemItem
+            return Task.Run(() =>
             {
-                ItemName = file.Name,
-                ItemType = $"{file.Extension} File",
-                ItemSizeType = GetSizeType(file.Length),
-                ItemSize = file.Length,
-                FileInfo = file
-            }));
+                cancellationToken.ThrowIfCancellationRequested();
 
-            return files;
+                List<FileSystemItem> folders = [];
+
+                string cleanedPath = CleanFilePath(filePath);
+                DirectoryInfo directoryInfo = new(cleanedPath);
+                EnumerationOptions enumerationOptions = new()
+                {
+                    IgnoreInaccessible = false
+                };
+
+                foreach (DirectoryInfo directory in directoryInfo.EnumerateDirectories("*", enumerationOptions))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    FileSystemItem fileSystemItem = new()
+                    {
+                        ItemName = directory.Name,
+                        ItemType = "Folder",
+                        ItemSizeType = "",
+                        ItemSize = null,
+                        DirectoryInfo = directory,
+                        SubFolders = 0
+                    };
+
+                    folders.Add(fileSystemItem);
+                }
+
+                return folders;
+            }, cancellationToken);
         }
 
-        public List<FileSystemItem> LoadFolders(string filePath)
+        public Task<List<FileSystemItem>> LoadFiles(string filePath, CancellationToken cancellationToken)
         {
-            List<FileSystemItem> folders = [];
-
-            DirectoryInfo directoryInfo = new(filePath);
-
-            folders.AddRange(directoryInfo.EnumerateDirectories("*", new EnumerationOptions { IgnoreInaccessible = false })
-            .Select(directory => new FileSystemItem
+            return Task.Run(() =>
             {
-                ItemName = directory.Name,
-                ItemType = "Folder",
-                ItemSizeType = "",
-                ItemSize = null,
-                DirectoryInfo = directory
-            }));
+                cancellationToken.ThrowIfCancellationRequested();
 
-            return folders;
+                List<FileSystemItem> files = [];
+
+                string cleanedPath = CleanFilePath(filePath);
+                DirectoryInfo directoryInfo = new(cleanedPath);
+                EnumerationOptions enumerationOptions = new()
+                {
+                    IgnoreInaccessible = false
+                };
+                foreach (FileInfo file in directoryInfo.EnumerateFiles("*", enumerationOptions))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    FileSystemItem fileSystemItem = new()
+                    {
+                        ItemName = file.Name,
+                        ItemType = $"{file.Extension} File",
+                        ItemSizeType = GetSizeType(file.Length),
+                        ItemSize = file.Length,
+                        FileInfo = file
+                    };
+
+                    files.Add(fileSystemItem);
+                }
+
+                return files;
+            }, cancellationToken);
         }
     }
 }

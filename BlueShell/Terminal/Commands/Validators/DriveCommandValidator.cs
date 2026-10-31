@@ -83,7 +83,7 @@ namespace BlueShell.Terminal.Commands.Validators
                 {
                     validatorResults.Add(new ValidatorResult()
                     {
-                        Message = $">> Filepath: {cleanPath.Replace("[", "").Replace("]", "")} does not exist!",
+                        Message = $">> Filepath: \"{cleanPath}\" does not exist!",
                         MessageKind = TerminalMessageKind.Error
                     });
                 }
