@@ -9,11 +9,14 @@ namespace BlueShell.Terminal.Commands
         public string CommandName => "--Version";
         public int MinArguments => 0;
         public int MaxArguments => 0;
+        public List<string> FirstArguments => [];
+        public List<string> SecondArguments => [];
+        public List<string> ThirdArguments => [];
 
         public Task ExecuteAsync(TerminalCommandContext context, List<string> arguments)
         {
             context.TerminalOutput.WriteLine();
-            context.TerminalOutput.WriteLine(">> Currently installed version: [3.0.2.8].", TerminalMessageKind.Info);
+            context.TerminalOutput.WriteLine(">> Currently installed version: [3.0.2.9].", TerminalMessageKind.Info);
             context.TerminalOutput.WriteLine();
             return Task.FromResult(0);
         }

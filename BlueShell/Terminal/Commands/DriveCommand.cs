@@ -5,11 +5,13 @@ using BlueShell.Services.System;
 using BlueShell.Services.Wrappers;
 using BlueShell.Terminal.Abstractions;
 using BlueShell.Terminal.Commands.Validators;
+using Microsoft.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using Windows.UI;
 
 namespace BlueShell.Terminal.Commands
 {
@@ -21,6 +23,37 @@ namespace BlueShell.Terminal.Commands
         public string CommandName => "Drive";
         public int MinArguments => 1;
         public int MaxArguments => 3;
+
+        public List<string> FirstArguments =>
+        [
+            .. driveService.GetDriveNames().Select(driveName => $"\"{driveName}\""),
+            "-GetDrives"
+        ];
+
+        public List<string> SecondArguments =>
+        [
+            "-Open"
+        ];
+
+        public List<string> ThirdArguments =>
+        [
+            "-Print"
+        ];
+
+        public Color? GetArgumentColor(string argument, int argumentIndex, bool isDark)
+        {
+            return argumentIndex switch
+            {
+                0 when argument.StartsWith('"') || argument.StartsWith('[') => isDark
+                    ? Colors.LightGreen
+                    : Colors.DarkGreen,
+                0 when argument == "-GetDrives" => isDark ? Colors.DeepSkyBlue : Colors.DarkBlue,
+                1 when argument == "-Open" => isDark ? Colors.DeepSkyBlue : Colors.DarkBlue,
+                1 or 2 when argument == "-Print" => isDark ? Colors.Plum : Colors.DarkMagenta,
+                _ => null
+            };
+        }
+
         public async Task ExecuteAsync(TerminalCommandContext context, List<string> arguments)
         {
             DriveCommandValidator driveCommandValidator = new(driveService);
@@ -108,6 +141,23 @@ namespace BlueShell.Terminal.Commands
 
                 List<DriveItem> drives = await driveService.GetDrives(firstIndex, lastIndex);
 
+                string driveFilePaths = "";
+
+                for (int i = 0; i < drives.Count; i++)
+                {
+                    DriveItem driveItem = drives[i];
+                    if (i == drives.Count - 1)
+                    {
+                        driveFilePaths += driveItem.RootPath;
+                    }
+                    else
+                    {
+                        driveFilePaths += driveItem.RootPath + ", ";
+                    }
+                }
+
+                printService.PrintMessage(context, $">> Opening drives: [\"{driveFilePaths}\"].", TerminalMessageKind.Success);
+
                 context.TerminalDisplay.BeginGroup();
                 context.TerminalDisplay.SetHeader(DisplayUtilities.CreateFileSystemHeader());
 
@@ -141,6 +191,23 @@ namespace BlueShell.Terminal.Commands
                     }
                 }
 
+                string driveFilePaths = "";
+
+                for (int i = 0; i < driveItems.Count; i++)
+                {
+                    DriveItem driveItem = driveItems[i];
+                    if (i == driveItems.Count - 1)
+                    {
+                        driveFilePaths += driveItem.RootPath;
+                    }
+                    else
+                    {
+                        driveFilePaths += driveItem.RootPath + ", ";
+                    }
+                }
+
+                printService.PrintMessage(context, $">> Opening drives: [\"{driveFilePaths}\"].", TerminalMessageKind.Success);
+
                 context.TerminalDisplay.BeginGroup();
                 context.TerminalDisplay.SetHeader(DisplayUtilities.CreateFileSystemHeader());
 
@@ -151,12 +218,13 @@ namespace BlueShell.Terminal.Commands
             }
             else
             {
+                printService.PrintMessage(context, $">> Opening drive: [{filePath}].", TerminalMessageKind.Success);
                 context.TerminalDisplay.SetHeader(DisplayUtilities.CreateFileSystemHeader());
                 await DisplayFolder(context, filePath);
             }
         }
 
-        private async Task<List<FileSystemItem>> OpenFolder(TerminalCommandContext context, string filePath)
+        private async Task<List<FileSystemItem>> GetFolderContents(TerminalCommandContext context, string filePath)
         {
             List<FileSystemItem> folders = await systemManagementService.LoadFolders(filePath, context.CancellationToken);
             List<FileSystemItem> files = await systemManagementService.LoadFiles(filePath, context.CancellationToken);
@@ -168,7 +236,7 @@ namespace BlueShell.Terminal.Commands
 
         private async Task DisplayGroup(TerminalCommandContext context, string filePath)
         {
-            List<FileSystemItem> items = await OpenFolder(context, filePath);
+            List<FileSystemItem> items = await GetFolderContents(context, filePath);
 
             DataDisplayGroup dataDisplayGroup = new()
             {
@@ -193,7 +261,7 @@ namespace BlueShell.Terminal.Commands
 
         private async Task DisplayFolder(TerminalCommandContext context, string filePath)
         {
-            List<FileSystemItem> items = await OpenFolder(context, filePath);
+            List<FileSystemItem> items = await GetFolderContents(context, filePath);
 
             foreach (FileSystemItem item in items)
             {

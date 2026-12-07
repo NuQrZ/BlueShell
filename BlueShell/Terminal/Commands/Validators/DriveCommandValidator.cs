@@ -116,6 +116,15 @@ namespace BlueShell.Terminal.Commands.Validators
                 });
             }
 
+            if (operation == "" || string.IsNullOrWhiteSpace(operation))
+            {
+                validatorResults.Add(new ValidatorResult()
+                {
+                    Message = ">> No operation was specified!",
+                    MessageKind = TerminalMessageKind.Error
+                });
+            }
+
             if (option == "" || AllowedOptions.Contains(option))
             {
                 return;

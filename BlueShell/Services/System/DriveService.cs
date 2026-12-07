@@ -21,6 +21,26 @@ namespace BlueShell.Services.System
             return DriveInfo.GetDrives().Length;
         }
 
+        public List<string> GetDriveNames()
+        {
+            DriveInfo[] drives = DriveInfo.GetDrives();
+
+            List<string> driveLetters = [];
+
+            foreach (DriveInfo driveInfo in drives)
+            {
+                if (!driveInfo.IsReady)
+                {
+                    continue;
+                }
+
+                string driveLetter = driveInfo.RootDirectory.FullName;
+                driveLetters.Add(driveLetter);
+            }
+
+            return driveLetters;
+        }
+
         public async Task<int> GetDriveIndex(string filePath)
         {
             DriveItem? driveItem = await GetDrive(filePath);
@@ -36,6 +56,11 @@ namespace BlueShell.Services.System
 
             foreach (DriveInfo driveInfo in drives)
             {
+                if (!driveInfo.IsReady)
+                {
+                    continue;
+                }
+
                 long totalBytes = driveInfo.TotalSize;
                 long freeBytes = driveInfo.TotalFreeSpace;
                 long usedBytes = totalBytes - freeBytes;

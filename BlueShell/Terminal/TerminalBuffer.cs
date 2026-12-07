@@ -116,17 +116,18 @@ namespace BlueShell.Terminal
 
         private TerminalLine GetCurrentOutputLine()
         {
-            if (_startNewOutputLine || _lines.Count == 0)
+            if (!_startNewOutputLine && _lines.Count != 0)
             {
-                TerminalLine line = new();
-
-                _lines.Add(line);
-                _startNewOutputLine = false;
-
-                return line;
+                return _lines[^1];
             }
 
-            return _lines[^1];
+            TerminalLine line = new();
+
+            _lines.Add(line);
+            _startNewOutputLine = false;
+
+            return line;
+
         }
 
         private void OnChanged()

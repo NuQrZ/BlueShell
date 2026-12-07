@@ -17,6 +17,7 @@ using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.Foundation;
@@ -29,13 +30,13 @@ namespace BlueShell.View.UserControls
     public sealed partial class CanvasTerminal : UserControl
     {
         private const double PageScrollFactor = 2;
-
         private bool _refreshPending;
         private bool _scrollToBottomPending;
         private bool _followingOutput = true;
         private bool _updatingScrollView;
         private bool _isPointerSelecting;
 
+        private readonly Dictionary<TerminalKeyAction, Action> _editingActions;
         private readonly DispatcherTimer _dispatcherTimer = new()
         {
             Interval = TimeSpan.FromMilliseconds(400)
@@ -61,6 +62,7 @@ namespace BlueShell.View.UserControls
                 dispatcher,
                 () => new TerminalCommandContext(terminalOutput, _terminalDisplay!, _tabModel, CancellationToken.None),
                 new ClipboardService());
+            _editingActions = InitializeEditingActions();
 
             _terminalRenderer = new TerminalRenderer(_terminalBuffer, _terminalViewModel, () => ActualTheme);
 
@@ -70,6 +72,39 @@ namespace BlueShell.View.UserControls
             _terminalViewModel.CaretPositionChanged += TerminalViewModel_CaretPositionChanged;
             CompletionList.ItemClick += CompletionList_ItemClick;
         }
+
+        private Dictionary<TerminalKeyAction, Action> InitializeEditingActions() =>
+            new()
+            {
+                [TerminalKeyAction.MoveCaretLeft] = _terminalViewModel.MoveCaretLeft,
+                [TerminalKeyAction.MoveCaretRight] = _terminalViewModel.MoveCaretRight,
+                [TerminalKeyAction.MoveCaretWordLeft] = _terminalViewModel.MoveCaretWordLeft,
+                [TerminalKeyAction.MoveCaretWordRight] = _terminalViewModel.MoveCaretWordRight,
+                [TerminalKeyAction.GoToHome] = _terminalViewModel.GoToHome,
+                [TerminalKeyAction.GoToEnd] = _terminalViewModel.GoToEnd,
+
+                [TerminalKeyAction.Delete] = _terminalViewModel.Delete,
+                [TerminalKeyAction.ControlDelete] = _terminalViewModel.ControlDelete,
+                [TerminalKeyAction.Backspace] = _terminalViewModel.Backspace,
+                [TerminalKeyAction.ControlBackspace] = _terminalViewModel.ControlBackspace,
+
+                [TerminalKeyAction.SelectCaretLeft] = _terminalViewModel.SelectCaretLeft,
+                [TerminalKeyAction.SelectCaretRight] = _terminalViewModel.SelectCaretRight,
+                [TerminalKeyAction.SelectWordLeft] = _terminalViewModel.SelectWordLeft,
+                [TerminalKeyAction.SelectWordRight] = _terminalViewModel.SelectWordRight,
+                [TerminalKeyAction.SelectHome] = _terminalViewModel.SelectHome,
+                [TerminalKeyAction.SelectEnd] = _terminalViewModel.SelectEnd,
+                [TerminalKeyAction.SelectAll] = _terminalViewModel.SelectAll,
+                [TerminalKeyAction.ClearSelection] = _terminalViewModel.ClearSelection,
+
+                [TerminalKeyAction.Cut] = _terminalViewModel.Cut,
+
+                [TerminalKeyAction.HistoryPrevious] = _terminalViewModel.HistoryPrevious,
+                [TerminalKeyAction.HistoryNext] = _terminalViewModel.HistoryNext,
+
+                [TerminalKeyAction.Undo] = _terminalViewModel.Undo,
+                [TerminalKeyAction.Redo] = _terminalViewModel.Redo
+            };
 
         public void SetTabModel(TabModel? tabModel)
         {
@@ -143,35 +178,31 @@ namespace BlueShell.View.UserControls
 
         private void AddInputSegments(TerminalLine terminalLine, string input)
         {
-            int index = 0;
+            var theme = _terminalRenderer.ResolvedTheme;
+            Color defaultColor = _terminalRenderer.DefaultTextColor;
+            bool isDark = theme == ElementTheme.Dark;
 
-            while (index < input.Length)
+            ITerminalCommand? command = null;
+            int argumentIndex = -1;
+
+            foreach (Match match in TerminalUtilities.GetTokens(input))
             {
-                int start = index;
-                bool isWhitespace = char.IsWhiteSpace(input[index]);
+                string text = match.Value;
+                Color color = defaultColor;
 
-                while (index < input.Length &&
-                       char.IsWhiteSpace(input[index]) == isWhitespace)
+                if (!char.IsWhiteSpace(text[0]))
                 {
-                    index++;
+                    if (argumentIndex == -1)
+                    {
+                        command = TerminalCommandRegistry.Commands.FirstOrDefault(c => c.CommandName == text);
+                    }
+
+                    color = TerminalUtilities.GetTextColor(text, command, argumentIndex, theme, defaultColor);
+
+                    argumentIndex++;
                 }
 
-                string text = input[start..index];
-
-                Color color = isWhitespace
-                    ? _terminalRenderer.DefaultTextColor
-                    : TerminalUtilities.GetCommandColor(
-                        text,
-                        _terminalRenderer.ResolvedTheme,
-                        _terminalRenderer.DefaultTextColor);
-
-                terminalLine.AddSegment(
-                    new TerminalLineSegment(
-                        text,
-                        ActualTheme == ElementTheme.Dark,
-                        color,
-                        FontWeights.Normal,
-                        FontStyle.Normal));
+                terminalLine.AddSegment(new TerminalLineSegment(text, isDark, color, FontWeights.Normal, FontStyle.Normal));
             }
         }
 
@@ -206,29 +237,27 @@ namespace BlueShell.View.UserControls
             }
         }
 
-        private List<ITerminalCommand> GetCommandSuggestions()
+        private void UpdateSuggestions()
         {
-            string currentToken = _terminalViewModel.GetCurrentToken();
+            if (_terminalViewModel.IsCommandRunning || string.IsNullOrEmpty(_terminalViewModel.CurrentLine))
+            {
+                CompletionPopup.IsOpen = false;
+                return;
+            }
 
-            List<ITerminalCommand> commands =
-            [
-                .. TerminalCommandRegistry.Commands.Where(command =>
-                    command.CommandName.StartsWith(
-                        currentToken,
-                        StringComparison.OrdinalIgnoreCase))
-            ];
+            List<string> suggestions = SuggestionsUtility.GetSuggestions(_terminalViewModel.CurrentLine, _terminalViewModel.CaretPosition);
 
-            return commands.Any(command => command.CommandName == currentToken) ? [] : commands;
+            ShowCompletionPopup(suggestions);
         }
 
-        private void ShowCompletionPopup(IEnumerable<ITerminalCommand> commands)
+        private void ShowCompletionPopup(IEnumerable<string> commands)
         {
             CompletionPopup.IsOpen = false;
             CompletionList.Items.Clear();
 
-            foreach (ITerminalCommand command in commands)
+            foreach (string command in commands)
             {
-                CompletionList.Items.Add(command.CommandName);
+                CompletionList.Items.Add(command);
             }
 
             if (CompletionList.Items.Count == 0)
@@ -265,6 +294,14 @@ namespace BlueShell.View.UserControls
 
         private async Task<bool> HandleKeyActionAsync(TerminalKeyAction terminalKeyAction)
         {
+            if (_editingActions.TryGetValue(terminalKeyAction, out Action? action))
+            {
+                action();
+                Terminal.Invalidate();
+
+                return true;
+            }
+
             switch (terminalKeyAction)
             {
                 case TerminalKeyAction.None:
@@ -287,97 +324,12 @@ namespace BlueShell.View.UserControls
                     _terminalViewModel.Cancel();
                     return true;
 
-                case TerminalKeyAction.MoveCaretLeft:
-                    _terminalViewModel.MoveCaretLeft();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.MoveCaretRight:
-                    _terminalViewModel.MoveCaretRight();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.MoveCaretWordLeft:
-                    _terminalViewModel.MoveCaretWordLeft();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.MoveCaretWordRight:
-                    _terminalViewModel.MoveCaretWordRight();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.Delete:
-                    _terminalViewModel.Delete();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.ControlDelete:
-                    _terminalViewModel.ControlDelete();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.SelectCaretLeft:
-                    _terminalViewModel.SelectCaretLeft();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.SelectCaretRight:
-                    _terminalViewModel.SelectCaretRight();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.SelectWordLeft:
-                    _terminalViewModel.SelectWordLeft();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.SelectWordRight:
-                    _terminalViewModel.SelectWordRight();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.SelectHome:
-                    _terminalViewModel.SelectHome();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.SelectEnd:
-                    _terminalViewModel.SelectEnd();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.SelectAll:
-                    _terminalViewModel.SelectAll();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.ClearSelection:
-                    _terminalViewModel.ClearSelection();
-                    Terminal.Invalidate();
-                    return true;
-
                 case TerminalKeyAction.Copy:
                     _terminalViewModel.Copy();
                     return true;
 
                 case TerminalKeyAction.Paste:
                     await _terminalViewModel.PasteAsync();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.Cut:
-                    _terminalViewModel.Cut();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.GoToHome:
-                    _terminalViewModel.GoToHome();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.GoToEnd:
-                    _terminalViewModel.GoToEnd();
                     Terminal.Invalidate();
                     return true;
 
@@ -389,42 +341,12 @@ namespace BlueShell.View.UserControls
                     ScrollPageDown();
                     return true;
 
-                case TerminalKeyAction.HistoryPrevious:
-                    _terminalViewModel.HistoryPrevious();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.HistoryNext:
-                    _terminalViewModel.HistoryNext();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.Backspace:
-                    _terminalViewModel.Backspace();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.ControlBackspace:
-                    _terminalViewModel.ControlBackspace();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.Undo:
-                    _terminalViewModel.Undo();
-                    Terminal.Invalidate();
-                    return true;
-
-                case TerminalKeyAction.Redo:
-                    _terminalViewModel.Redo();
-                    Terminal.Invalidate();
-                    return true;
-
                 case TerminalKeyAction.Submit:
                     await SubmitLineAsync();
                     return true;
 
                 case TerminalKeyAction.ShowCompletionsBox:
-                    ShowCompletionPopup(GetCommandSuggestions());
+                    UpdateSuggestions();
                     return true;
 
                 default:
@@ -503,24 +425,12 @@ namespace BlueShell.View.UserControls
 
         private void TerminalViewModel_CurrentLineChanged(object? sender, EventArgs e)
         {
-            if (_terminalViewModel.CurrentLine == "")
-            {
-                CompletionPopup.IsOpen = false;
-                return;
-            }
-
-            ShowCompletionPopup(GetCommandSuggestions());
+            UpdateSuggestions();
         }
 
         private void TerminalViewModel_CaretPositionChanged(object? sender, EventArgs e)
         {
-            if (_terminalViewModel.CurrentLine == "")
-            {
-                CompletionPopup.IsOpen = false;
-                return;
-            }
-
-            ShowCompletionPopup(GetCommandSuggestions());
+            UpdateSuggestions();
         }
 
         private void TerminalUserControl_ActualThemeChanged(FrameworkElement sender, object args)
@@ -552,9 +462,10 @@ namespace BlueShell.View.UserControls
 
             int intChar = eventArgs.Character;
 
-            if (intChar < 32 || intChar == 127)
+            switch (intChar)
             {
-                return;
+                case < 32 or 127:
+                    return;
             }
 
             string text = char.ConvertFromUtf32(intChar);

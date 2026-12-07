@@ -1,6 +1,8 @@
 ﻿using BlueShell.Helpers;
 using BlueShell.Model.Terminal;
 using BlueShell.Terminal;
+using BlueShell.Terminal.Abstractions;
+using BlueShell.Terminal.Infrastructure;
 using BlueShell.ViewModel;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Text;
@@ -9,6 +11,8 @@ using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using System;
+using System.Linq;
+using System.Text.RegularExpressions;
 using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.Text;
@@ -19,6 +23,7 @@ namespace BlueShell.View.UserControls
     {
         private const float MinFontSize = 8;
         private const float MaxFontSize = 48;
+        private const float PaddingLeft = 8;
 
         private readonly CanvasTextFormat _textFormat = new()
         {
@@ -26,28 +31,22 @@ namespace BlueShell.View.UserControls
             FontSize = 18,
             WordWrapping = CanvasWordWrapping.NoWrap,
         };
-
-        private const float PaddingLeft = 8;
-        public const float PaddingTop = 8;
-        public const string Prompt = "Shell > ";
-
-        public bool CaretVisible { get; set; } = true;
-
         private float FontSize
         {
             get => _textFormat.FontSize;
             set => _textFormat.FontSize = value;
         }
+
+        public const float PaddingTop = 8;
+        public const string Prompt = "Shell > ";
+
+        public bool CaretVisible { get; set; } = true;
+
         public float LineHeight => _textFormat.FontSize + 4;
-        public Color DefaultTextColor
-        {
-            get
-            {
-                return ResolvedTheme == ElementTheme.Light
-                    ? Colors.Black
-                    : Colors.White;
-            }
-        }
+        public Color DefaultTextColor =>
+            ResolvedTheme == ElementTheme.Light
+                ? Colors.Black
+                : Colors.White;
 
         public ElementTheme ResolvedTheme
         {
@@ -82,8 +81,6 @@ namespace BlueShell.View.UserControls
                     TerminalLine line = terminalBuffer.Lines[i];
 
                     float lineY = PaddingTop + i * lineHeight;
-
-
 
                     DrawTerminalLine(sender, drawingSession, line, lineY);
                 }
@@ -263,34 +260,39 @@ namespace BlueShell.View.UserControls
             drawingSession.FillRectangle(selectionRect, Colors.DodgerBlue);
         }
 
-        private void DrawCurrentInput(CanvasVirtualControl sender, CanvasDrawingSession drawingSession, float promptY, float promptWidth)
+        private void DrawCurrentInput(
+            CanvasVirtualControl sender,
+            CanvasDrawingSession drawingSession,
+            float promptY,
+            float promptWidth)
         {
-            string currentInput = terminalViewModel.CurrentLine;
+            string input = terminalViewModel.CurrentLine;
             float currentX = PaddingLeft + promptWidth;
 
-            int index = 0;
-            int length = currentInput.Length;
+            ITerminalCommand? command = null;
+            int argumentIndex = -1;
 
-            while (index < length)
+            foreach (Match match in TerminalUtilities.GetTokens(input))
             {
-                int start = index;
-                bool isWhitespace = char.IsWhiteSpace(currentInput[index]);
+                string text = match.Value;
+                Color color = DefaultTextColor;
 
-                while (index < length && char.IsWhiteSpace(currentInput[index]) == isWhitespace)
+                if (!char.IsWhiteSpace(text[0]))
                 {
-                    index++;
+                    if (argumentIndex == -1)
+                    {
+                        command = TerminalCommandRegistry.Commands.FirstOrDefault(c => c.CommandName == text);
+                    }
+
+                    color = TerminalUtilities.GetTextColor(text, command, argumentIndex, ResolvedTheme, DefaultTextColor);
+
+                    argumentIndex++;
                 }
 
-                string text = currentInput[start..index];
-
-                Color color = isWhitespace
-                    ? DefaultTextColor
-                    : TerminalUtilities.GetCommandColor(
-                        text,
-                        ResolvedTheme,
-                        DefaultTextColor);
-
-                DrawInputSegment(sender, drawingSession, text, start, index, ref currentX, promptY, color);
+                DrawInputSegment(
+                    sender, drawingSession, text,
+                    match.Index, match.Index + match.Length,
+                    ref currentX, promptY, color);
             }
         }
 

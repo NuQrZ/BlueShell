@@ -9,6 +9,9 @@ namespace BlueShell.Terminal.Commands
         public string CommandName => "Clear";
         public int MinArguments => 0;
         public int MaxArguments => 0;
+        public List<string> FirstArguments => [];
+        public List<string> SecondArguments => [];
+        public List<string> ThirdArguments => [];
 
         public Task ExecuteAsync(TerminalCommandContext context, List<string> arguments)
         {
