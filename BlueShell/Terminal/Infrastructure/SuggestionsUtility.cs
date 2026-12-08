@@ -63,15 +63,17 @@ namespace BlueShell.Terminal.Infrastructure
                 return [];
             }
 
-            IEnumerable<string> suggestions = argumentIndex switch
-            {
-                1 => command.FirstArguments,
-                2 => command.SecondArguments,
-                3 => command.ThirdArguments,
-                _ => []
-            };
+            List<string> previousArguments =
+            [
+                .. tokens
+                    .Skip(1)
+                    .Take(argumentIndex - 1)
+                    .Select(token => token.Value)
+            ];
 
-            return
+            IEnumerable<string>? suggestions = command.GetSuggestions(previousArguments);
+
+            return suggestions == null ? [] :
             [
                 .. suggestions
                     .Where(argument => argument.StartsWith(

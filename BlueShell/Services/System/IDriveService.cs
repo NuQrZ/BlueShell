@@ -7,6 +7,7 @@ namespace BlueShell.Services.System
     public interface IDriveService
     {
         int GetDriveCount();
+        bool IsDrivePath(string filePath);
         List<string> GetDriveNames();
         Task<int> GetDriveIndex(string filePath);
         Task<List<DriveItem>> GetDrives();

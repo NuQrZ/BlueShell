@@ -24,21 +24,17 @@ namespace BlueShell.Terminal.Commands
         public int MinArguments => 1;
         public int MaxArguments => 3;
 
-        public List<string> FirstArguments =>
-        [
-            .. driveService.GetDriveNames().Select(driveName => $"\"{driveName}\""),
-            "-GetDrives"
-        ];
-
-        public List<string> SecondArguments =>
-        [
-            "-Open"
-        ];
-
-        public List<string> ThirdArguments =>
-        [
-            "-Print"
-        ];
+        public IEnumerable<string> GetSuggestions(IReadOnlyList<string> previousArguments)
+        {
+            return previousArguments switch
+            {
+                [] => ["-GetDrives", .. driveService.GetDriveNames().Select(drive => $"\"{drive}\"")],
+                ["-GetDrives"] => ["-Print"],
+                [{ } filePath] when driveService.IsDrivePath(filePath) => ["-Open"],
+                [{ } filePath, "-Open"] when driveService.IsDrivePath(filePath) => ["-Print"],
+                _ => []
+            };
+        }
 
         public Color? GetArgumentColor(string argument, int argumentIndex, bool isDark)
         {
@@ -77,27 +73,32 @@ namespace BlueShell.Terminal.Commands
 
         private async Task HandleOperation(TerminalCommandContext context, List<string> arguments)
         {
+            string filePath = "";
+            string operation = "";
+            string option = "";
             switch (arguments.Count)
             {
                 case 1:
                     await HandleGetDriveOperation(context, "");
-                    break;
+                    return;
                 case 2:
-                    {
-                        string filePath = arguments[0];
-                        string operation = arguments[1];
+                    filePath = arguments[0];
+                    operation = arguments[1];
+                    break;
+                case 3:
+                    filePath = arguments[0];
+                    operation = arguments[1];
+                    option = arguments[2];
+                    break;
+            }
 
-                        if (filePath == "GetDrives")
-                        {
-                            await HandleGetDriveOperation(context, operation);
-                        }
-                        else
-                        {
-                            await HandleOpenDriveOperation(context, filePath);
-                        }
-
-                        break;
-                    }
+            if (filePath == "GetDrives")
+            {
+                await HandleGetDriveOperation(context, operation);
+            }
+            else
+            {
+                await HandleOpenDriveOperation(context, filePath, option);
             }
         }
 
@@ -110,23 +111,36 @@ namespace BlueShell.Terminal.Commands
             context.TerminalDisplay.Clear();
             context.TerminalDisplay.SetHeader(DisplayUtilities.CreateDriveDisplayHeader());
 
+            List<DataDisplayItem> displayItems = [];
+
+            foreach (DriveItem driveItem in drives)
+            {
+                context.CancellationToken.ThrowIfCancellationRequested();
+
+                DataDisplayItem dataDisplayItem = DisplayUtilities.CreateDriveDisplayItem(driveItem);
+                await DisplayUtilities.ConfigureDriveDisplayItem(dataDisplayItem);
+
+                context.CancellationToken.ThrowIfCancellationRequested();
+
+                displayItems.Add(dataDisplayItem);
+            }
+
             if (option == "")
             {
-                foreach (DriveItem driveItem in drives)
+                foreach (DataDisplayItem dataDisplayItem in displayItems)
                 {
-                    context.CancellationToken.ThrowIfCancellationRequested();
-
-                    DataDisplayItem dataDisplayItem = DisplayUtilities.CreateDriveDisplayItem(driveItem);
-                    await DisplayUtilities.ConfigureDriveDisplayItem(dataDisplayItem);
-
-                    context.CancellationToken.ThrowIfCancellationRequested();
-
                     context.TerminalDisplay.AddItem(dataDisplayItem);
                 }
             }
+            else
+            {
+                string[] table = printService.PrintDrives(drives);
+
+                printService.PrintTable(context, table, TerminalMessageKind.Output);
+            }
         }
 
-        private async Task HandleOpenDriveOperation(TerminalCommandContext context, string filePath)
+        private async Task HandleOpenDriveOperation(TerminalCommandContext context, string filePath, string option)
         {
             Regex collectionRegex = new(@"\[(?<first>\d)\.\.(?<last>\d)\]");
             Regex listRegex = new(@"\[(\d+(?:\s*,\s*\d+)*)\]");
@@ -220,7 +234,8 @@ namespace BlueShell.Terminal.Commands
             {
                 printService.PrintMessage(context, $">> Opening drive: [{filePath}].", TerminalMessageKind.Success);
                 context.TerminalDisplay.SetHeader(DisplayUtilities.CreateFileSystemHeader());
-                await DisplayFolder(context, filePath);
+
+                await DisplayFolder(context, filePath, option != "");
             }
         }
 
@@ -259,21 +274,30 @@ namespace BlueShell.Terminal.Commands
             context.TerminalDisplay.AddGroup(dataDisplayGroup);
         }
 
-        private async Task DisplayFolder(TerminalCommandContext context, string filePath)
+        private async Task DisplayFolder(TerminalCommandContext context, string filePath, bool forPrinting = false)
         {
             List<FileSystemItem> items = await GetFolderContents(context, filePath);
 
-            foreach (FileSystemItem item in items)
+            if (forPrinting)
             {
-                context.CancellationToken.ThrowIfCancellationRequested();
+                string[] table = printService.PrintFolderContents(items);
 
-                DataDisplayItem dataDisplayItem = DisplayUtilities.CreateFileSystemItem(item);
+                printService.PrintTable(context, table, TerminalMessageKind.Output);
+            }
+            else
+            {
+                foreach (FileSystemItem item in items)
+                {
+                    context.CancellationToken.ThrowIfCancellationRequested();
 
-                await DisplayUtilities.ConfigureFileSystemDataItem(dataDisplayItem);
+                    DataDisplayItem dataDisplayItem = DisplayUtilities.CreateFileSystemItem(item);
 
-                context.CancellationToken.ThrowIfCancellationRequested();
+                    await DisplayUtilities.ConfigureFileSystemDataItem(dataDisplayItem);
 
-                context.TerminalDisplay.AddItem(dataDisplayItem);
+                    context.CancellationToken.ThrowIfCancellationRequested();
+
+                    context.TerminalDisplay.AddItem(dataDisplayItem);
+                }
             }
         }
     }

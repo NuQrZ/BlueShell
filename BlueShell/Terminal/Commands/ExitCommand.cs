@@ -10,9 +10,6 @@ namespace BlueShell.Terminal.Commands
         public string CommandName => "Exit";
         public int MinArguments => 0;
         public int MaxArguments => 0;
-        public List<string> FirstArguments => [];
-        public List<string> SecondArguments => [];
-        public List<string> ThirdArguments => [];
 
         public async Task ExecuteAsync(TerminalCommandContext context, List<string> arguments)
         {

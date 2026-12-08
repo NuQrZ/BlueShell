@@ -10,17 +10,40 @@ namespace BlueShell.Terminal.Commands
 
         public int MinArguments => 0;
         public int MaxArguments => 1;
-        public List<string> FirstArguments => [];
-        public List<string> SecondArguments => [];
-        public List<string> ThirdArguments => [];
 
         public async Task ExecuteAsync(TerminalCommandContext context, List<string> arguments)
         {
-            string totalLinesArgument = arguments[0];
+            long totalLines;
 
-            if (!int.TryParse(totalLinesArgument, out int totalLines))
+            if (arguments.Count == 0)
             {
                 totalLines = 10000;
+            }
+            else
+            {
+                string totalLinesArgument = arguments[0];
+
+                if (!long.TryParse(totalLinesArgument, out totalLines))
+                {
+                    context.TerminalOutput.WriteLine();
+                    context.TerminalOutput.WriteLine($">> The input does not contain a valid number: \"{totalLines}\"!", TerminalMessageKind.Error);
+                    context.TerminalOutput.WriteLine();
+                    return;
+                }
+
+                switch (totalLines)
+                {
+                    case < 0:
+                        context.TerminalOutput.WriteLine();
+                        context.TerminalOutput.WriteLine(">> Negative number???", TerminalMessageKind.Warning);
+                        context.TerminalOutput.WriteLine();
+                        return;
+                    case > int.MaxValue:
+                        context.TerminalOutput.WriteLine();
+                        context.TerminalOutput.WriteLine(">> Int32 overflow.", TerminalMessageKind.Warning);
+                        context.TerminalOutput.WriteLine();
+                        return;
+                }
             }
 
             const int linesPerFrame = 777;

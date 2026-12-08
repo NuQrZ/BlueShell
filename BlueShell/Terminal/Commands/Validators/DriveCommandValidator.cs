@@ -1,7 +1,6 @@
 ﻿using BlueShell.Services.System;
 using BlueShell.Services.Wrappers;
 using BlueShell.Terminal.Abstractions;
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -13,16 +12,16 @@ namespace BlueShell.Terminal.Commands.Validators
     {
         private static readonly Regex DriveIndexRegex = new("""\A\[(?<first_index>\d+)(?:(?<separator>\.\.|,)\s*(?<second_index>\d+))?\]\z""");
         private static readonly Regex DriveLetterRegex = new("""\A\["(?<first_string>[A-Za-z]:\\)"(?:(?<separator>\.\.|,)\s*"(?<second_string>[A-Za-z]:\\)")?\]\z""");
-        private static readonly Regex NoFilePathRegex = new("""\A(?<operation>[a-zA-Z]+)\z""");
+        private static readonly Regex NoFilePathRegex = new("""\A(?<operation>-[a-zA-Z]+)\z""");
         private static readonly List<string> AllowedOperations =
         [
-            "GetDrives",
-            "Open"
+            "-GetDrives",
+            "-Open"
         ];
 
         private static readonly List<string> AllowedOptions =
         [
-            "Print"
+            "-Print"
         ];
         public async Task<List<ValidatorResult>> Validate(List<string> arguments)
         {
@@ -141,7 +140,18 @@ namespace BlueShell.Terminal.Commands.Validators
         {
             string separator = driveIndexMatch.Groups["separator"].Value.Trim();
 
-            int firstIndex = Convert.ToInt32(driveIndexMatch.Groups["first_index"].Value);
+            bool ok = int.TryParse(driveIndexMatch.Groups["first_index"].Value, out int firstIndex);
+
+            if (!ok)
+            {
+                validatorResults.Add(new ValidatorResult()
+                {
+                    Message = ">> First Index Int32 overflow",
+                    MessageKind = TerminalMessageKind.Warning
+                });
+
+                return;
+            }
 
             if (!driveIndexMatch.Groups["second_index"].Success)
             {
@@ -158,7 +168,18 @@ namespace BlueShell.Terminal.Commands.Validators
             }
             else
             {
-                int secondIndex = Convert.ToInt32(driveIndexMatch.Groups["second_index"].Value);
+                ok = int.TryParse(driveIndexMatch.Groups["second_index"].Value, out int secondIndex);
+
+                if (!ok)
+                {
+                    validatorResults.Add(new ValidatorResult()
+                    {
+                        Message = ">> Second Index Int32 overflow",
+                        MessageKind = TerminalMessageKind.Warning
+                    });
+
+                    return;
+                }
 
                 switch (separator)
                 {

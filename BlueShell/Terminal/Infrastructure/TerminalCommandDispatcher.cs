@@ -31,14 +31,7 @@ namespace BlueShell.Terminal.Infrastructure
             [
                 .. ArgumentRegex
                     .Matches(argumentsText)
-                    .Select(argument =>
-                    {
-                        string value = argument.Value;
-
-                        return value.StartsWith('-')
-                            ? value[1..]
-                            : value;
-                    })
+                    .Select(argument => argument.Value)
             ];
 
             return (commandName, arguments);

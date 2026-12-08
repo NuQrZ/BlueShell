@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Windows.Storage;
 
@@ -21,22 +22,23 @@ namespace BlueShell.Services.System
             return DriveInfo.GetDrives().Length;
         }
 
+        public bool IsDrivePath(string filePath)
+        {
+            DriveInfo[] drives = DriveInfo.GetDrives();
+
+            filePath = filePath.Replace("\"", "");
+
+            return drives.Select(driveInfo => driveInfo.RootDirectory.FullName).Any(rootPath => filePath == rootPath);
+        }
+
         public List<string> GetDriveNames()
         {
             DriveInfo[] drives = DriveInfo.GetDrives();
 
-            List<string> driveLetters = [];
-
-            foreach (DriveInfo driveInfo in drives)
-            {
-                if (!driveInfo.IsReady)
-                {
-                    continue;
-                }
-
-                string driveLetter = driveInfo.RootDirectory.FullName;
-                driveLetters.Add(driveLetter);
-            }
+            List<string> driveLetters =
+            [
+                .. from driveInfo in drives where driveInfo.IsReady select driveInfo.RootDirectory.FullName
+            ];
 
             return driveLetters;
         }
