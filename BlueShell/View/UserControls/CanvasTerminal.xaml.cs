@@ -33,6 +33,7 @@ namespace BlueShell.View.UserControls
         private bool _refreshPending;
         private bool _scrollToBottomPending;
         private bool _followingOutput = true;
+        private bool _followCaretPending;
         private bool _updatingScrollView;
         private bool _isPointerSelecting;
 
@@ -74,6 +75,33 @@ namespace BlueShell.View.UserControls
             _tabModel = tabModel;
         }
 
+        private double GetCaretHorizontalOffset()
+        {
+            const double margin = 16;
+
+            Point caretPoint = _terminalRenderer.GetCaretPoint(Terminal);
+
+            double horizontalOffset = TerminalScrollView.HorizontalOffset;
+
+            double viewportWidth = TerminalScrollView.ViewportWidth;
+
+            double visibleRight = horizontalOffset + viewportWidth;
+
+            if (caretPoint.X + margin > visibleRight)
+            {
+                horizontalOffset = caretPoint.X + margin - viewportWidth;
+            }
+            else if (caretPoint.X - margin < horizontalOffset)
+            {
+                horizontalOffset = caretPoint.X - margin;
+            }
+
+            return Math.Clamp(
+                horizontalOffset,
+                0,
+                TerminalScrollView.ScrollableWidth);
+        }
+
         private void UpdateScrollView(bool isCommandRunning)
         {
             float lineHeight = _terminalRenderer.LineHeight;
@@ -81,12 +109,16 @@ namespace BlueShell.View.UserControls
             int visibleLineCount = _terminalBuffer.Count + (isCommandRunning ? 0 : 1);
             double contentHeight = TerminalRenderer.PaddingTop + visibleLineCount * lineHeight + TerminalRenderer.PaddingTop;
 
+            double contentWidth = _terminalRenderer.GetContentWidth();
+
             Terminal.Height = Math.Max(TerminalScrollView.ViewportHeight, contentHeight);
+
+            Terminal.Width = Math.Max(TerminalScrollView.ViewportWidth, contentWidth);
         }
 
-        private void RefreshTerminal(bool scrollToBottom)
+        private void RefreshTerminal(bool scrollToBottom, bool followCaret = false)
         {
-            bool shouldScrollToBottom = scrollToBottom && _followingOutput;
+            bool shouldScrollToBottom = followCaret || (scrollToBottom && _followingOutput);
 
             _updatingScrollView = true;
 
@@ -97,14 +129,28 @@ namespace BlueShell.View.UserControls
                 Terminal.Invalidate();
                 TerminalScrollView.UpdateLayout();
 
-                if (!shouldScrollToBottom)
+                double? verticalOffset = shouldScrollToBottom
+                    ? TerminalScrollView.ScrollableHeight
+                    : null;
+
+                double? horizontalOffset =
+                    followCaret && !_terminalViewModel.IsCommandRunning
+                        ? GetCaretHorizontalOffset()
+                        : null;
+
+                if (verticalOffset.HasValue || horizontalOffset.HasValue)
                 {
-                    return;
+                    TerminalScrollView.ChangeView(
+                        horizontalOffset,
+                        verticalOffset,
+                        null,
+                        true);
                 }
 
-                TerminalScrollView.ChangeView(null, TerminalScrollView.ScrollableHeight, null, true);
-
-                _followingOutput = true;
+                if (shouldScrollToBottom)
+                {
+                    _followingOutput = true;
+                }
             }
             finally
             {
@@ -112,9 +158,12 @@ namespace BlueShell.View.UserControls
             }
         }
 
-        private void RequestRefresh(bool scrollToBottom)
+        private void RequestRefresh(
+            bool scrollToBottom,
+            bool followCaret = false)
         {
             _scrollToBottomPending |= scrollToBottom;
+            _followCaretPending |= followCaret;
 
             if (_refreshPending)
             {
@@ -128,9 +177,14 @@ namespace BlueShell.View.UserControls
                 _refreshPending = false;
 
                 bool shouldScrollToBottom = _scrollToBottomPending;
-                _scrollToBottomPending = false;
+                bool shouldFollowCaret = _followCaretPending;
 
-                RefreshTerminal(shouldScrollToBottom);
+                _scrollToBottomPending = false;
+                _followCaretPending = false;
+
+                RefreshTerminal(
+                    shouldScrollToBottom,
+                    shouldFollowCaret);
             });
         }
 
@@ -229,8 +283,6 @@ namespace BlueShell.View.UserControls
                 CompletionPopup.IsOpen = false;
                 return;
             }
-
-            CompletionList.ItemClick += CompletionList_ItemClick;
 
             CompletionList.SelectedIndex = 0;
 
@@ -498,6 +550,8 @@ namespace BlueShell.View.UserControls
 
         private void TerminalViewModel_CurrentLineChanged(object? sender, EventArgs e)
         {
+            RequestRefresh(true, true);
+
             if (_terminalViewModel.CurrentLine == "")
             {
                 CompletionPopup.IsOpen = false;
@@ -509,6 +563,11 @@ namespace BlueShell.View.UserControls
 
         private void TerminalViewModel_CaretPositionChanged(object? sender, EventArgs e)
         {
+            if (!_isPointerSelecting)
+            {
+                RequestRefresh(true, followCaret: true);
+            }
+
             if (_terminalViewModel.CurrentLine == "")
             {
                 CompletionPopup.IsOpen = false;

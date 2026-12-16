@@ -9,6 +9,7 @@ using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using System;
+using System.Collections.Generic;
 using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.Text;
@@ -26,8 +27,15 @@ namespace BlueShell.View.UserControls
             FontSize = 18,
             WordWrapping = CanvasWordWrapping.NoWrap,
         };
+
+        private float _maxOutputWidth;
+        private float _measuredFontSize = -1;
+        private int _measuredLineCount;
+        private TerminalLine? _firstMeasuredLine;
+
         public const float PaddingLeft = 8;
         public const float PaddingTop = 8;
+        public const float PaddingRight = 8;
         public const string Prompt = "Shell > ";
 
         public bool CaretVisible { get; set; } = true;
@@ -37,15 +45,10 @@ namespace BlueShell.View.UserControls
             set => _textFormat.FontSize = value;
         }
         public float LineHeight => _textFormat.FontSize + 4;
-        public Color DefaultTextColor
-        {
-            get
-            {
-                return ResolvedTheme == ElementTheme.Light
-                    ? Colors.Black
-                    : Colors.White;
-            }
-        }
+        public Color DefaultTextColor =>
+            ResolvedTheme == ElementTheme.Light
+                ? Colors.Black
+                : Colors.White;
 
         public ElementTheme ResolvedTheme
         {
@@ -105,6 +108,59 @@ namespace BlueShell.View.UserControls
             FontSize = Math.Max(FontSize - 1, MinFontSize);
         }
 
+        public float GetContentWidth()
+        {
+            CanvasDevice device = CanvasDevice.GetSharedDevice();
+
+            IReadOnlyList<TerminalLine> lines = terminalBuffer.Lines;
+
+            bool resetCache =
+                lines.Count == 0 ||
+                lines.Count < _measuredLineCount ||
+                _measuredFontSize != FontSize ||
+                !ReferenceEquals(
+                    _firstMeasuredLine,
+                    lines.Count > 0 ? lines[0] : null);
+
+            if (resetCache)
+            {
+                _maxOutputWidth = 0;
+                _measuredLineCount = 0;
+                _measuredFontSize = FontSize;
+
+                _firstMeasuredLine = lines.Count > 0 ? lines[0] : null;
+            }
+
+            int startIndex = Math.Max(0, _measuredLineCount - 1);
+
+            for (int i = startIndex; i < lines.Count; i++)
+            {
+                float lineWidth = 0;
+
+                foreach (TerminalLineSegment segment in lines[i].Segments)
+                {
+                    _textFormat.FontWeight = segment.FontWeight;
+                    _textFormat.FontStyle = segment.FontStyle;
+
+                    lineWidth += MeasureTextWidth(device, segment.Text);
+                }
+
+                _maxOutputWidth = Math.Max(_maxOutputWidth, lineWidth);
+            }
+
+            _measuredLineCount = lines.Count;
+
+            _textFormat.FontWeight = FontWeights.Normal;
+            _textFormat.FontStyle = FontStyle.Normal;
+
+            float inputWidth = terminalViewModel.IsCommandRunning
+                ? 0
+                : MeasureTextWidth(device, Prompt)
+                  + MeasureTextWidth(device, terminalViewModel.CurrentLine);
+
+            return PaddingLeft + Math.Max(_maxOutputWidth, inputWidth) + PaddingRight;
+        }
+
         public int GetCaretPositionFromX(CanvasVirtualControl sender, float mouseX)
         {
             string currentInput = terminalViewModel.CurrentLine;
@@ -142,6 +198,9 @@ namespace BlueShell.View.UserControls
 
         public Point GetCaretPoint(CanvasVirtualControl sender)
         {
+            _textFormat.FontWeight = FontWeights.Normal;
+            _textFormat.FontStyle = FontStyle.Normal;
+
             string textBeforeCaret = terminalViewModel.CurrentLine[..terminalViewModel.CaretPosition];
 
             float promptWidth = MeasureTextWidth(sender, Prompt);
@@ -181,9 +240,9 @@ namespace BlueShell.View.UserControls
             }
         }
 
-        private float MeasureTextWidth(CanvasVirtualControl sender, string text)
+        private float MeasureTextWidth(ICanvasResourceCreator resourceCreator, string text)
         {
-            using CanvasTextLayout layout = new(sender.Device, text, _textFormat, 0, 0);
+            using CanvasTextLayout layout = new(resourceCreator, text, _textFormat, 0, 0);
 
             return (float)layout.LayoutBoundsIncludingTrailingWhitespace.Width;
         }

@@ -20,8 +20,10 @@
 
     <Grid x:Name="RootGrid">
         <ScrollViewer x:Name="TerminalScrollView"
-                      VerticalScrollMode="Auto"
+                      VerticalScrollMode="Enabled"
                       VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollMode="Enabled"
+                      HorizontalScrollBarVisibility="Auto"
                       SizeChanged="TerminalScrollView_SizeChanged"
                       ViewChanged="TerminalScrollView_ViewChanged">
             <graphicsControls:CanvasVirtualControl 
