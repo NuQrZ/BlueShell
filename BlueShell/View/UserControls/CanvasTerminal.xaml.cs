@@ -253,19 +253,22 @@ namespace BlueShell.View.UserControls
             }
         }
 
-        private IEnumerable<ITerminalCommand> GetCommandSuggestions()
+        private IEnumerable<ITerminalCommand> CommandSuggestions
         {
-            string currentToken = _terminalViewModel.GetCurrentToken();
+            get
+            {
+                string currentToken = _terminalViewModel.GetCurrentToken();
 
-            List<ITerminalCommand> commands =
-            [
-                .. TerminalCommandRegistry.Commands.Where(command =>
+                List<ITerminalCommand> commands =
+                [
+                    .. TerminalCommandRegistry.Commands.Where(command =>
                     command.CommandName.StartsWith(
                         currentToken,
                         StringComparison.OrdinalIgnoreCase))
-            ];
+                ];
 
-            return commands.Any(command => command.CommandName == currentToken) ? [] : commands;
+                return commands.Any(command => command.CommandName == currentToken) ? [] : commands;
+            }
         }
 
         private void ShowCompletionPopup(IEnumerable<ITerminalCommand> commands)
@@ -471,7 +474,7 @@ namespace BlueShell.View.UserControls
                     return true;
 
                 case TerminalKeyAction.ShowCompletionsBox:
-                    ShowCompletionPopup(GetCommandSuggestions());
+                    ShowCompletionPopup(CommandSuggestions);
                     return true;
 
                 default:
@@ -558,7 +561,7 @@ namespace BlueShell.View.UserControls
                 return;
             }
 
-            ShowCompletionPopup(GetCommandSuggestions());
+            ShowCompletionPopup(CommandSuggestions);
         }
 
         private void TerminalViewModel_CaretPositionChanged(object? sender, EventArgs e)
@@ -574,7 +577,7 @@ namespace BlueShell.View.UserControls
                 return;
             }
 
-            ShowCompletionPopup(GetCommandSuggestions());
+            ShowCompletionPopup(CommandSuggestions);
         }
 
         private void TerminalUserControl_ActualThemeChanged(FrameworkElement sender, object args)

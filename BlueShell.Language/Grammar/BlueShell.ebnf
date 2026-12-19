@@ -1,0 +1,29 @@
+﻿(* Lexical grammar *)
+
+letter     = "A" ... "Z" | "a" ... "z" ;
+digit      = "0" ... "9" ;
+
+identifier = (letter | "_"), { letter | digit | "_" } ;
+flag       = "-", identifier ;
+integer    = digit, { digit } ;
+string     = '"', { character - '"' }, '"' ;
+whitespace = (" " | "\t"), { " " | "\t" } ;
+
+
+(* Syntax grammar *)
+
+command    = IDENTIFIER, { argument }, EOF ;
+
+argument   = FLAG
+           | value
+           | collection ;
+
+collection = "[", (range | list), "]" ;
+
+range      = value, "..", value ;
+
+list       = value, { ",", value } ;
+
+value      = STRING
+           | INTEGER
+           | IDENTIFIER ;

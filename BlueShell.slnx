@@ -4,6 +4,9 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
+  <Project Path="BlueShell.Language.Playground/BlueShell.Language.Playground.csproj" Id="f90b6b02-ec5d-4bbe-8e5e-f17df111537a" />
+  <Project Path="BlueShell.Language.Test/BlueShell.Language.Test.csproj" Id="48b6405e-2f47-453f-b6d4-982d50bb1212" />
+  <Project Path="BlueShell.Language/BlueShell.Language.csproj" Id="bf9410a2-94d6-4ed2-aee7-974a49f850b1" />
   <Project Path="BlueShell/BlueShell.csproj">
     <Platform Solution="*|ARM64" Project="ARM64" />
     <Platform Solution="*|x64" Project="x64" />
