@@ -1,4 +1,5 @@
 ﻿using BlueShell.Language.Lexing;
+using BlueShell.Language.Parsing;
 
 string input = "";
 
@@ -13,12 +14,25 @@ while (true)
 
     Lexer lexer = new(input);
 
-    foreach (Token token in lexer.Tokenize())
+    List<Token> tokens = lexer.Tokenize();
+
+    foreach (Token token in tokens)
     {
         string value = input.Substring(token.Start, token.Length);
 
         Console.WriteLine(
             $"{token.TokenKind,-20} {value,-20} {token.Start,-8} {token.Length}");
+    }
+
+    Parser parser = new Parser(tokens);
+
+    ParseResult result = parser.Parse();
+
+    Console.WriteLine($"Status: {result.Status}");
+
+    if (result.Diagnostic is { } diagnostic)
+    {
+        Console.WriteLine(diagnostic.Message);
     }
 
     ConsoleKeyInfo key = Console.ReadKey(intercept: true);
